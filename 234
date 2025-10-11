@@ -1,0 +1,235 @@
+-- Roblox LocalScript: Full Combo Script
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- SETTINGS
+local SpeedValue = 50
+local JumpValue = 100
+local NoClipEnabled = false
+local ESPEnabled = false
+local AimbotEnabled = false
+local HitboxScale = 2 -- ขยาย Hitbox
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "FullScriptGUI"
+ScreenGui.Parent = PlayerGui
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 300, 0, 450)
+MainFrame.Position = UDim2.new(0, 50, 0, 50)
+MainFrame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local function createButton(text)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -10, 0, 30)
+    btn.BackgroundColor3 = Color3.fromRGB(70,70,70)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Text = text
+    btn.Parent = MainFrame
+    return btn
+end
+
+local NoClipBtn = createButton("NoClip: OFF")
+local ESPBtn = createButton("ESP: OFF")
+local AimbotBtn = createButton("Aimbot: OFF")
+
+-- Speed / Jump
+local SpeedBox = Instance.new("TextBox", MainFrame)
+SpeedBox.Size = UDim2.new(1,-10,0,30)
+SpeedBox.Text = tostring(SpeedValue)
+local JumpBox = Instance.new("TextBox", MainFrame)
+JumpBox.Size = UDim2.new(1,-10,0,30)
+JumpBox.Text = tostring(JumpValue)
+
+-- ESP Store
+local ESPStore = {}
+
+-- FUNCTIONS
+local function applyHumanoidValues(char)
+    local humanoid = char:FindFirstChild("Humanoid")
+    if humanoid then
+        humanoid.WalkSpeed = SpeedValue
+        humanoid.JumpPower = JumpValue
+    end
+end
+
+local function applyNoClip()
+    if LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetChildren()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = not NoClipEnabled
+            end
+        end
+    end
+end
+
+local function expandHitbox(player)
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = player.Character.HumanoidRootPart
+        hrp.Size = hrp.Size * HitboxScale
+        hrp.CanCollide = false
+    end
+end
+
+local function isTeammate(p)
+    return LocalPlayer.Team and p.Team and LocalPlayer.Team == p.Team
+end
+
+local function getClosestPlayer()
+    local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+    local best, bestDist = nil, 200
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") then
+            if isTeammate(p) then goto continue end
+            local headPos, onScreen = Camera:WorldToViewportPoint(p.Character.Head.Position)
+            if onScreen then
+                local d = (Vector2.new(headPos.X, headPos.Y)-center).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    best = p
+                end
+            end
+        end
+        ::continue::
+    end
+    return best
+end
+
+local function aimAt(targetPos)
+    local camPos = Camera.CFrame.Position
+    Camera.CFrame = CFrame.new(camPos, targetPos)
+end
+
+-- ESP Visuals
+local function createESP(player)
+    if ESPStore[player] then return end
+    local box = Drawing.new("Square")
+    box.Color = Color3.fromRGB(255,0,0)
+    box.Thickness = 2
+    box.Filled = false
+
+    local nameText = Drawing.new("Text")
+    nameText.Size = 16
+    nameText.Color = Color3.fromRGB(255,255,255)
+    nameText.Center = true
+    nameText.Outline = true
+
+    local hpText = Drawing.new("Text")
+    hpText.Size = 14
+    hpText.Color = Color3.fromRGB(0,255,0)
+    hpText.Center = true
+    hpText.Outline = true
+
+    ESPStore[player] = {box=box,name=nameText,hp=hpText}
+end
+
+local function removeESP(player)
+    local data = ESPStore[player]
+    if data then
+        if data.box then pcall(function() data.box:Remove() end) end
+        if data.name then pcall(function() data.name:Remove() end) end
+        if data.hp then pcall(function() data.hp:Remove() end) end
+        ESPStore[player] = nil
+    end
+end
+
+-- GUI Events
+NoClipBtn.MouseButton1Click:Connect(function()
+    NoClipEnabled = not NoClipEnabled
+    NoClipBtn.Text = "NoClip: "..(NoClipEnabled and "ON" or "OFF")
+    applyNoClip()
+end)
+
+ESPBtn.MouseButton1Click:Connect(function()
+    ESPEnabled = not ESPEnabled
+    ESPBtn.Text = "ESP: "..(ESPEnabled and "ON" or "OFF")
+    if ESPEnabled then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then createESP(p) end
+        end
+    else
+        for _, p in pairs(Players:GetPlayers()) do
+            removeESP(p)
+        end
+    end
+end)
+
+AimbotBtn.MouseButton1Click:Connect(function()
+    AimbotEnabled = not AimbotEnabled
+    AimbotBtn.Text = "Aimbot: "..(AimbotEnabled and "ON" or "OFF")
+end)
+
+SpeedBox.FocusLost:Connect(function()
+    local n = tonumber(SpeedBox.Text)
+    if n then SpeedValue = n end
+end)
+
+JumpBox.FocusLost:Connect(function()
+    local n = tonumber(JumpBox.Text)
+    if n then JumpValue = n end
+end)
+
+Players.PlayerAdded:Connect(function(p)
+    if ESPEnabled and p ~= LocalPlayer then createESP(p) end
+end)
+Players.PlayerRemoving:Connect(function(p)
+    removeESP(p)
+end)
+
+-- MAIN LOOP
+RunService.RenderStepped:Connect(function()
+    -- Apply Humanoid values
+    if LocalPlayer.Character then
+        applyHumanoidValues(LocalPlayer.Character)
+        applyNoClip()
+    end
+
+    -- Expand Hitboxes + ESP
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            expandHitbox(p)
+            if ESPEnabled then
+                local data = ESPStore[p]
+                if data and p.Character:FindFirstChild("HumanoidRootPart") then
+                    local rootPos, onScreen = Camera:WorldToViewportPoint(p.Character.HumanoidRootPart.Position)
+                    if onScreen then
+                        local size = Vector3.new(4,6,1)
+                        data.box.Position = Vector2.new(rootPos.X - 20, rootPos.Y - 50)
+                        data.box.Size = Vector2.new(40,60)
+                        data.box.Visible = true
+                        data.name.Position = Vector2.new(rootPos.X, rootPos.Y - 60)
+                        data.name.Text = p.Name
+                        data.name.Visible = true
+                        if p.Character:FindFirstChild("Humanoid") then
+                            data.hp.Position = Vector2.new(rootPos.X, rootPos.Y - 45)
+                            data.hp.Text = "HP: "..math.floor(p.Character.Humanoid.Health)
+                            data.hp.Visible = true
+                        end
+                    else
+                        data.box.Visible = false
+                        data.name.Visible = false
+                        data.hp.Visible = false
+                    end
+                end
+            end
+        end
+    end
+
+    -- Aimbot
+    if AimbotEnabled then
+        local target = getClosestPlayer()
+        if target and target.Character and target.Character:FindFirstChild("Head") and target.Character:FindFirstChild("Humanoid") then
+            if target.Character.Humanoid.Health > 0 then
+                aimAt(target.Character.Head.Position)
+            end
+        end
+    end
+end)
