@@ -1,0 +1,80 @@
+-- === Team Select Dropdown ===
+local TeamLabel = Instance.new("TextLabel")
+TeamLabel.Size = UDim2.new(1,-10,0,20)
+TeamLabel.BackgroundTransparency = 1
+TeamLabel.TextColor3 = Color3.new(1,1,1)
+TeamLabel.Text = "Aimbot Target Team: All"
+TeamLabel.TextXAlignment = Enum.TextXAlignment.Left
+TeamLabel.Parent = MainFrame
+
+local TeamDropdown = Instance.new("TextButton")
+TeamDropdown.Size = UDim2.new(1,-10,0,34)
+TeamDropdown.BackgroundColor3 = Color3.fromRGB(50,50,50)
+TeamDropdown.TextColor3 = Color3.new(1,1,1)
+TeamDropdown.Text = "Select Team"
+TeamDropdown.Parent = MainFrame
+
+local TeamScroll = Instance.new("ScrollingFrame")
+TeamScroll.Size = UDim2.new(1,-10,0,100)
+TeamScroll.CanvasSize = UDim2.new(0,0,0,0)
+TeamScroll.ScrollBarThickness = 6
+TeamScroll.BackgroundColor3 = Color3.fromRGB(25,25,25)
+TeamScroll.Visible = false
+TeamScroll.Parent = MainFrame
+
+local TeamListLayout = Instance.new("UIListLayout")
+TeamListLayout.Parent = TeamScroll
+TeamListLayout.Padding = UDim.new(0,4)
+TeamListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local SelectedTeam = "All"
+local teamButtons = {}
+
+local function rebuildTeamList()
+	for _, btn in pairs(teamButtons) do
+		if btn.Destroy then btn:Destroy() end
+	end
+	teamButtons = {}
+
+	-- Add 'All' option
+	local allBtn = Instance.new("TextButton")
+	allBtn.Size = UDim2.new(1,-8,0,28)
+	allBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	allBtn.TextColor3 = Color3.new(1,1,1)
+	allBtn.Text = "All Teams"
+	allBtn.Parent = TeamScroll
+	allBtn.MouseButton1Click:Connect(function()
+		SelectedTeam = "All"
+		TeamLabel.Text = "Aimbot Target Team: All"
+		TeamScroll.Visible = false
+	end)
+	table.insert(teamButtons, allBtn)
+
+	-- Add teams dynamically
+	for _, team in ipairs(game:GetService("Teams"):GetChildren()) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1,-8,0,28)
+		btn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+		btn.TextColor3 = Color3.new(1,1,1)
+		btn.Text = team.Name
+		btn.Parent = TeamScroll
+		btn.MouseButton1Click:Connect(function()
+			SelectedTeam = team.Name
+			TeamLabel.Text = "Aimbot Target Team: " .. team.Name
+			TeamScroll.Visible = false
+		end)
+		table.insert(teamButtons, btn)
+	end
+
+	TeamScroll.CanvasSize = UDim2.new(0,0,0, #teamButtons * 32)
+end
+
+rebuildTeamList()
+
+TeamDropdown.MouseButton1Click:Connect(function()
+	TeamScroll.Visible = not TeamScroll.Visible
+end)
+
+-- Update when new teams added/removed
+game:GetService("Teams").ChildAdded:Connect(rebuildTeamList)
+game:GetService("Teams").ChildRemoved:Connect(rebuildTeamList)
